@@ -9,7 +9,7 @@ sealed class CodeDialog : Form
 
     public CodeDialog(string receiver)
     {
-        Text = "Alıcı kodu";
+        Text = Lang.T("Alıcı kodu", "Receiver code");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = ShowInTaskbar = ShowIcon = false;
         StartPosition = FormStartPosition.CenterParent;
@@ -18,8 +18,8 @@ sealed class CodeDialog : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(14);
 
-        var ok = new Button { Text = "Tamam", DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
-        var cancel = new Button { Text = "Vazgeç", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
+        var ok = new Button { Text = Lang.T("Tamam", "OK"), DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
+        var cancel = new Button { Text = Lang.T("Vazgeç", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
@@ -27,7 +27,9 @@ sealed class CodeDialog : Form
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         layout.Controls.Add(new Label
         {
-            Text = $"\"{receiver}\" bilgisayarındaki Peyk penceresinde yazan kodu gir.\nBir kez girmen yeterli; sonra hatırlanır.",
+            Text = Lang.T(
+                $"\"{receiver}\" bilgisayarındaki Peyk penceresinde yazan kodu gir.\nBir kez girmen yeterli; sonra hatırlanır.",
+                $"Enter the code shown in the Peyk window on \"{receiver}\".\nYou only need to enter it once; it is remembered after that."),
             AutoSize = true, Margin = new Padding(0, 0, 0, 10), MaximumSize = new Size(420, 0),
         });
         layout.Controls.Add(_code);
@@ -48,7 +50,7 @@ sealed class ChooseDialog : Form
 
     public ChooseDialog(IEnumerable<Found> found)
     {
-        Text = "Alıcı seç";
+        Text = Lang.T("Alıcı seç", "Choose a receiver");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = ShowInTaskbar = ShowIcon = false;
         StartPosition = FormStartPosition.CenterParent;
@@ -60,14 +62,18 @@ sealed class ChooseDialog : Form
         foreach (var f in found) _list.Items.Add(f);
         if (_list.Items.Count > 0) _list.SelectedIndex = 0;
 
-        var ok = new Button { Text = "Gönder", DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
-        var cancel = new Button { Text = "Vazgeç", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
+        var ok = new Button { Text = Lang.T("Gönder", "Send"), DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
+        var cancel = new Button { Text = Lang.T("Vazgeç", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(12, 3, 12, 3) };
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
 
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
-        layout.Controls.Add(new Label { Text = "Bu ağda birden fazla alıcı var. Hangisine gönderilsin?", AutoSize = true, Margin = new Padding(0, 0, 0, 8) });
+        layout.Controls.Add(new Label
+        {
+            Text = Lang.T("Bu ağda birden fazla alıcı var. Hangisine gönderilsin?", "This network has more than one receiver. Send to which one?"),
+            AutoSize = true, Margin = new Padding(0, 0, 0, 8),
+        });
         layout.Controls.Add(_list);
         layout.Controls.Add(buttons);
         Controls.Add(layout);

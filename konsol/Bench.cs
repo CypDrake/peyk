@@ -12,11 +12,13 @@ static class Bench
 {
     public static int Run(ReadOnlySpan<string> args)
     {
-        if (args.Length >= 4 && args[0] == "yaz")
+        if (args.Length >= 4 && args[0] is "yaz" or "write")
             return Write(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length < 5 || args[4] != "0");
-        if (args.Length >= 3 && args[0] == "oku")
+        if (args.Length >= 3 && args[0] is "oku" or "read")
             return Read(args[1], int.Parse(args[2]));
-        Console.WriteLine("peyk-konsol olc yaz <klasör> <adet> <iş parçacığı> [1/0] | peyk-konsol olc oku <klasör> <iş parçacığı>");
+        Console.WriteLine(Lang.T(
+            "peyk-konsol olc yaz <klasör> <adet> <iş parçacığı> [1/0] | peyk-konsol olc oku <klasör> <iş parçacığı>",
+            "peyk-konsol bench write <folder> <count> <threads> [1/0] | peyk-konsol bench read <folder> <threads>"));
         return 64;
     }
 
@@ -44,7 +46,7 @@ static class Bench
                 if (setTime) File.SetLastWriteTimeUtc(handle, stamp);
             }
         });
-        Report("yazma", count, (long)count * data.Length, clock.Elapsed, threads);
+        Report(Lang.T("yazma", "write"), count, (long)count * data.Length, clock.Elapsed, threads);
         return 0;
     }
 
@@ -71,7 +73,7 @@ static class Bench
                 Interlocked.Add(ref bytes, offset);
             }
         });
-        Report("okuma", files.Length, bytes, clock.Elapsed, threads);
+        Report(Lang.T("okuma", "read"), files.Length, bytes, clock.Elapsed, threads);
         return 0;
     }
 
@@ -85,7 +87,8 @@ static class Bench
     static void Report(string what, int files, long bytes, TimeSpan elapsed, int threads)
     {
         var cpu = Process.GetCurrentProcess().TotalProcessorTime;
-        Console.WriteLine($"{what}: {threads} iş parçacığı | {Fmt.Count(files)} dosya, {Fmt.Bytes(bytes)} | {Fmt.Duration(elapsed)} | " +
-                          $"{Fmt.Count((long)(files / elapsed.TotalSeconds))} dosya/sn, {Fmt.Rate(bytes, elapsed)} | CPU {Fmt.Duration(cpu)}");
+        string threadCount = Lang.T($"{threads} iş parçacığı", threads == 1 ? "1 thread" : $"{threads} threads");
+        Console.WriteLine($"{what}: {threadCount} | {Fmt.Files(files)}, {Fmt.Bytes(bytes)} | {Fmt.Duration(elapsed)} | " +
+                          $"{Fmt.Count((long)(files / elapsed.TotalSeconds))} {Fmt.FilesPerSecond}, {Fmt.Rate(bytes, elapsed)} | CPU {Fmt.Duration(cpu)}");
     }
 }

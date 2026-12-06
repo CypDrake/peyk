@@ -15,7 +15,7 @@ namespace Peyk;
 /// </summary>
 sealed class MainForm : Form
 {
-    const string AutoFind = "(Otomatik bul)";
+    static readonly string AutoFind = Lang.T("(Otomatik bul)", "(Find automatically)");
 
     readonly AppOptions _options;
     readonly ReceiverHost _host;
@@ -25,21 +25,27 @@ sealed class MainForm : Form
     readonly RateMeter _sendMeter = new(), _recvMeter = new();
 
     readonly ComboBox _network = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    readonly Button _refresh = MakeButton("Yenile");
-    readonly Button _switch = MakeButton("Şimdi bu ağa geç");
+    readonly Button _refresh = MakeButton(Lang.T("Yenile", "Refresh"));
+    readonly Button _switch = MakeButton(Lang.T("Şimdi bu ağa geç", "Switch to this network now"));
+    // Dil seçimi: genişlik %100 ölçek içindir; üst kenar boşluğu ağ kutusuyla aynı, böylece ikisi aynı hizada durur.
+    readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 95, Margin = new Padding(3, 5, 0, 3) };
     readonly Label _hint = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 2, 3, 0) };
-    readonly CheckBox _returnAfter = new() { Text = "Gönderim bitince önceki Wi-Fi ağına dön", AutoSize = true, Margin = new Padding(3, 0, 3, 0) };
+    readonly CheckBox _returnAfter = new()
+    {
+        Text = Lang.T("Gönderim bitince önceki Wi-Fi ağına dön", "Return to the previous Wi-Fi network when done"), AutoSize = true, Margin = new Padding(3, 0, 3, 0),
+    };
 
     readonly ListView _items = new() { View = View.Details, FullRowSelect = true, HideSelection = false, Dock = DockStyle.Fill, AllowDrop = true };
     readonly Label _dropHint = new()
     {
-        Text = "Dosya ve klasörleri buraya sürükle\nya da aşağıdaki düğmelerle ekle",
+        Text = Lang.T("Dosya ve klasörleri buraya sürükle\nya da aşağıdaki düğmelerle ekle", "Drag files and folders here\nor add them with the buttons below"),
         AutoSize = true, ForeColor = SystemColors.GrayText, BackColor = SystemColors.Window, TextAlign = ContentAlignment.MiddleCenter, AllowDrop = true,
     };
-    readonly Button _addFiles = MakeButton("Dosya ekle..."), _addFolder = MakeButton("Klasör ekle..."), _remove = MakeButton("Kaldır"), _clear = MakeButton("Temizle");
+    readonly Button _addFiles = MakeButton(Lang.T("Dosya ekle...", "Add files...")), _addFolder = MakeButton(Lang.T("Klasör ekle...", "Add folders...")),
+        _remove = MakeButton(Lang.T("Kaldır", "Remove")), _clear = MakeButton(Lang.T("Temizle", "Clear"));
     readonly ComboBox _receiver = new() { DropDownStyle = ComboBoxStyle.DropDown, Dock = DockStyle.Fill };
-    readonly Button _find = MakeButton("Ara");
-    readonly Button _send = MakeButton("Gönder"), _cancel = MakeButton("Durdur"), _speed = MakeButton("Hız testi");
+    readonly Button _find = MakeButton(Lang.T("Ara", "Find"));
+    readonly Button _send = MakeButton(Lang.T("Gönder", "Send")), _cancel = MakeButton(Lang.T("Durdur", "Stop")), _speed = MakeButton(Lang.T("Hız testi", "Speed test"));
     readonly ProgressBar _sendBar = new() { Maximum = 1000, Height = 16, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
 
     // Durum yazılarının yüksekliği sabit piksel değil, yazının kendisinden gelir: ekran ölçeği ya da Windows'un
@@ -49,7 +55,7 @@ sealed class MainForm : Form
     readonly Label _recvState = new() { AutoSize = true, Font = new Font(DefaultFont, FontStyle.Bold) };
     readonly Label _recvCode = new() { AutoSize = true, Font = new Font(DefaultFont.FontFamily, DefaultFont.SizeInPoints * 2f, FontStyle.Bold), Margin = new Padding(3, 0, 3, 6) };
     readonly TextBox _recvRoot = new() { ReadOnly = true, Dock = DockStyle.Fill };
-    readonly Button _changeRoot = MakeButton("Değiştir..."), _openRoot = MakeButton("Klasörü aç");
+    readonly Button _changeRoot = MakeButton(Lang.T("Değiştir...", "Change...")), _openRoot = MakeButton(Lang.T("Klasörü aç", "Open folder"));
     readonly ProgressBar _recvBar = new() { Maximum = 1000, Height = 16, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
     readonly Label _recvStatus = new() { AutoSize = true, Dock = DockStyle.Fill };
 
@@ -83,7 +89,7 @@ sealed class MainForm : Form
     {
         _options = options;
         // Sürüm başlıkta görünür: iki bilgisayarda aynı sürümün çalıştığı bir bakışta anlaşılsın.
-        Text = $"Peyk {typeof(MainForm).Assembly.GetName().Version?.ToString(2)} - {(options.Showcase ? "MASAUSTU" : Environment.MachineName)}";
+        Text = $"Peyk {typeof(MainForm).Assembly.GetName().Version?.ToString(2)} - {(options.Showcase ? Lang.T("MASAUSTU", "DESKTOP") : Environment.MachineName)}";
         if (AppIcon.Load() is { } icon) Icon = icon;
         // Aşağıdaki piksel değerleri %100 ölçek (96 dpi) içindir. Windows Forms bunları ekranın ölçeğine çevirir,
         // ama yalnızca çevirme anında var olan denetimleri: düzen askıya alınmazsa çevirme pencere daha boşken
@@ -97,15 +103,15 @@ sealed class MainForm : Form
         AllowDrop = true;
 
         BuildUi();
-        SetSendStatus("Hazır.");
-        SetRecvStatus("Henüz bir şey alınmadı.");
+        SetSendStatus(Lang.T("Hazır.", "Ready."));
+        SetRecvStatus(Lang.T("Henüz bir şey alınmadı.", "Nothing received yet."));
         ResumeLayout(false);
         PerformLayout();
 
         _host = new ReceiverHost(options.AutoRoot ?? Config.Get("klasor") ?? Config.DefaultRoot, Config.ReceiverCode(), options.Port);
         _host.SessionStarted += s => Ui(() => OnSessionStarted(s));
         _host.SessionEnded += s => Ui(() => OnSessionEnded(s));
-        _host.BadCodeAttempt += remote => Log($"Yanlış kod denemesi: {remote}");
+        _host.BadCodeAttempt += remote => Log(Lang.T($"Yanlış kod denemesi: {remote}", $"Wrong code attempt: {remote}"));
 
         _stay = Switched.Parse(Config.Get("donus"));
         _returnAfter.Checked = Config.Get("geriDon") != "0";
@@ -145,19 +151,24 @@ sealed class MainForm : Form
         Controls.Add(root);
 
         // Üst şerit: aktarım ağı
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 2, Margin = new Padding(0, 0, 0, 8) };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, RowCount = 2, Margin = new Padding(0, 0, 0, 8) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.Controls.Add(new Label { Text = "Aktarım ağı:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font(DefaultFont, FontStyle.Bold) }, 0, 0);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.Controls.Add(new Label { Text = Lang.T("Aktarım ağı:", "Transfer network:"), AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font(DefaultFont, FontStyle.Bold) }, 0, 0);
         _network.Margin = new Padding(3, 5, 8, 3);
         header.Controls.Add(_network, 1, 0);
         header.Controls.Add(_refresh, 2, 0);
         header.Controls.Add(_switch, 3, 0);
+        // Dil adları çevrilmez: her biri kendi dilinde yazılır. İlk seçim olay bağlanmadan önce yapılır ki bildirim göstermesin.
+        _language.Items.AddRange(["Türkçe", "English"]);
+        _language.SelectedIndex = Lang.English ? 1 : 0;
+        header.Controls.Add(_language, 4, 0);
         header.Controls.Add(_hint, 1, 1);
         header.Controls.Add(_returnAfter, 2, 1);
-        header.SetColumnSpan(_returnAfter, 2);
+        header.SetColumnSpan(_returnAfter, 3);
         root.Controls.Add(header, 0, 0);
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
@@ -168,7 +179,7 @@ sealed class MainForm : Form
         main.Controls.Add(BuildReceivePanel(), 1, 0);
         root.Controls.Add(main, 0, 1);
 
-        var logBox = new GroupBox { Text = "Günlük", Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 8), Margin = new Padding(0, 8, 0, 0) };
+        var logBox = new GroupBox { Text = Lang.T("Günlük", "Log"), Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 8), Margin = new Padding(0, 8, 0, 0) };
         logBox.Controls.Add(_log);
         root.Controls.Add(logBox, 0, 2);
 
@@ -180,19 +191,32 @@ sealed class MainForm : Form
         };
         _refresh.Click += async (_, _) => await RefreshNetworksAsync();
         _switch.Click += async (_, _) => await ToggleStayAsync();
+
+        // Dil çalışırken değiştirilmez: seçim ayara yazılır ve sonraki açılışta geçerli olur. Bildirim yeni seçilen dilde gösterilir.
+        int languageIndex = _language.SelectedIndex;
+        _language.SelectedIndexChanged += (_, _) =>
+        {
+            if (_language.SelectedIndex == languageIndex) return; // aynı satır yeniden seçildi
+            languageIndex = _language.SelectedIndex;
+            bool english = languageIndex == 1;
+            Config.Set("dil", english ? "en" : "tr");
+            MessageBox.Show(this,
+                english ? "The language change takes effect after you close and reopen Peyk." : "Dil değişikliği Peyk'i kapatıp yeniden açınca geçerli olur.",
+                "Peyk", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
     }
 
     Control BuildSendPanel()
     {
-        var box = new GroupBox { Text = "Gönder", Dock = DockStyle.Fill, Padding = new Padding(10, 6, 10, 10), Margin = new Padding(0, 0, 6, 0) };
+        var box = new GroupBox { Text = Lang.T("Gönder", "Send"), Dock = DockStyle.Fill, Padding = new Padding(10, 6, 10, 10), Margin = new Padding(0, 0, 6, 0) };
         var table = _sendTable;
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         for (int i = 0; i < 5; i++) table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        _items.Columns.Add("Ad", 230);
-        _items.Columns.Add("Tür", 70);
-        _items.Columns.Add("Konum", 300);
+        _items.Columns.Add(Lang.T("Ad", "Name"), 230);
+        _items.Columns.Add(Lang.T("Tür", "Type"), 70);
+        _items.Columns.Add(Lang.T("Konum", "Location"), 300);
         // İpucu listenin kendi içinde durur; böylece her zaman listenin üstünde çizilir.
         _items.Controls.Add(_dropHint);
         _items.Resize += (_, _) => PlaceDropHint();
@@ -206,7 +230,7 @@ sealed class MainForm : Form
         receiverRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         receiverRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         receiverRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        receiverRow.Controls.Add(new Label { Text = "Alıcı:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        receiverRow.Controls.Add(new Label { Text = Lang.T("Alıcı:", "Receiver:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
         _receiver.Margin = new Padding(3, 5, 8, 3);
         _receiver.Items.Add(AutoFind);
         _receiver.SelectedIndex = 0;
@@ -227,12 +251,15 @@ sealed class MainForm : Form
 
         _addFiles.Click += (_, _) =>
         {
-            using var dialog = new OpenFileDialog { Multiselect = true, Title = "Gönderilecek dosyaları seç", CheckFileExists = true };
+            using var dialog = new OpenFileDialog { Multiselect = true, Title = Lang.T("Gönderilecek dosyaları seç", "Choose files to send"), CheckFileExists = true };
             if (dialog.ShowDialog(this) == DialogResult.OK) AddPaths(dialog.FileNames);
         };
         _addFolder.Click += (_, _) =>
         {
-            using var dialog = new FolderBrowserDialog { Multiselect = true, Description = "Gönderilecek klasörleri seç", UseDescriptionForTitle = true };
+            using var dialog = new FolderBrowserDialog
+            {
+                Multiselect = true, Description = Lang.T("Gönderilecek klasörleri seç", "Choose folders to send"), UseDescriptionForTitle = true,
+            };
             if (dialog.ShowDialog(this) == DialogResult.OK) AddPaths(dialog.SelectedPaths);
         };
         _remove.Click += (_, _) => RemoveSelected();
@@ -254,23 +281,27 @@ sealed class MainForm : Form
             cts.Cancel();
             _cancel.Enabled = false;
             _sendStats = null; // sayaç satırı "Durduruluyor"un üstüne yazmasın; son durumu gönderim akışı yazar
-            SetSendStatus("Durduruluyor...");
+            SetSendStatus(Lang.T("Durduruluyor...", "Stopping..."));
         };
         return box;
     }
 
     Control BuildReceivePanel()
     {
-        var box = new GroupBox { Text = "Al", Dock = DockStyle.Fill, Padding = new Padding(10, 6, 10, 10), Margin = new Padding(6, 0, 0, 0) };
+        var box = new GroupBox { Text = Lang.T("Al", "Receive"), Dock = DockStyle.Fill, Padding = new Padding(10, 6, 10, 10), Margin = new Padding(6, 0, 0, 0) };
         var table = _recvTable;
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (int i = 0; i < 8; i++) table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         table.Controls.Add(_recvState, 0, 0);
-        table.Controls.Add(new Label { Text = "Gönderen bilgisayar bu kodu bir kez sorar:", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 0) }, 0, 1);
+        table.Controls.Add(new Label
+        {
+            Text = Lang.T("Gönderen bilgisayar bu kodu bir kez sorar:", "The sending computer asks for this code once:"),
+            AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 0),
+        }, 0, 1);
         table.Controls.Add(_recvCode, 0, 2);
-        table.Controls.Add(new Label { Text = "Gelenlerin yazıldığı klasör:", AutoSize = true, Margin = new Padding(3, 4, 3, 2) }, 0, 3);
+        table.Controls.Add(new Label { Text = Lang.T("Gelenlerin yazıldığı klasör:", "Incoming files are saved to:"), AutoSize = true, Margin = new Padding(3, 4, 3, 2) }, 0, 3);
         table.Controls.Add(_recvRoot, 0, 4);
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 2, 0, 0) };
         buttons.Controls.AddRange([_changeRoot, _openRoot]);
@@ -281,12 +312,15 @@ sealed class MainForm : Form
 
         _changeRoot.Click += (_, _) =>
         {
-            using var dialog = new FolderBrowserDialog { Description = "Gelen dosyaların yazılacağı klasör", UseDescriptionForTitle = true, SelectedPath = _host.Root };
+            using var dialog = new FolderBrowserDialog
+            {
+                Description = Lang.T("Gelen dosyaların yazılacağı klasör", "Folder for incoming files"), UseDescriptionForTitle = true, SelectedPath = _host.Root,
+            };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             _host.Root = dialog.SelectedPath;
             Config.Set("klasor", _host.Root);
             _recvRoot.Text = _host.Root;
-            Log($"Kayıt klasörü: {_host.Root} (sonraki alımdan itibaren).");
+            Log(Lang.T($"Kayıt klasörü: {_host.Root} (sonraki alımdan itibaren).", $"Save folder: {_host.Root} (from the next transfer on)."));
         };
         _openRoot.Click += (_, _) =>
         {
@@ -297,7 +331,7 @@ sealed class MainForm : Form
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                Log("Klasör açılamadı: " + ex.Message);
+                Log(Lang.T("Klasör açılamadı: ", "Could not open the folder: ") + ex.Message);
             }
         };
         return box;
@@ -367,26 +401,36 @@ sealed class MainForm : Form
 
     async void OnShown(object? sender, EventArgs e)
     {
-        _recvRoot.Text = _options.Showcase ? @"C:\Users\kullanici\Downloads\Peyk\" : _host.Root;
+        _recvRoot.Text = _options.Showcase ? Lang.T(@"C:\Users\kullanici\Downloads\Peyk\", @"C:\Users\user\Downloads\Peyk\") : _host.Root;
         _recvCode.Text = _options.Showcase ? "482 915" : Config.DisplayCode(_host.Code);
         try
         {
             _host.Start(_options.BindLoopback ? IPAddress.Loopback : IPAddress.Any);
-            _recvState.Text = "Alıcı açık - bu pencere açıkken dosya alabilirsin";
+            _recvState.Text = Lang.T("Alıcı açık - bu pencere açıkken dosya alabilirsin", "Receiver is on - this computer can receive while this window is open");
             _recvState.ForeColor = Color.FromArgb(0, 110, 50);
-            if (!_host.Discoverable) Log("Not: otomatik bulunma kapalı (UDP portu kullanımda); gönderen bu bilgisayarın adresini elle yazmalı.");
+            if (!_host.Discoverable)
+                Log(Lang.T(
+                    "Not: otomatik bulunma kapalı (UDP portu kullanımda); gönderen bu bilgisayarın adresini elle yazmalı.",
+                    "Note: automatic discovery is off (UDP port in use); the sender has to type this computer's address by hand."));
         }
         catch (SocketException)
         {
-            _recvState.Text = "Alıcı kapalı";
+            _recvState.Text = Lang.T("Alıcı kapalı", "Receiver is off");
             _recvState.ForeColor = Color.FromArgb(170, 40, 30);
-            Log($"Alıcı başlatılamadı: {_host.Port} numaralı port kullanımda. Başka bir Peyk ya da konsol alıcısı açık olabilir; onu kapatıp bu pencereyi yeniden aç. Gönderim yine çalışır.");
+            Log(Lang.T(
+                $"Alıcı başlatılamadı: {_host.Port} numaralı port kullanımda. Başka bir Peyk ya da konsol alıcısı açık olabilir; onu kapatıp bu pencereyi yeniden aç. Gönderim yine çalışır.",
+                $"Could not start the receiver: port {_host.Port} is in use. Another Peyk or console receiver may be open; close it and reopen this window. Sending still works."));
         }
 
         Log(Program.HostedByDotnet
-            ? "Hızlı kip: uygulama .NET üzerinden çalışıyor."
-            : "Not: hızlı kip kapalı (yanında 'hizli' klasörü ya da bilgisayarda .NET 10 Desktop Runtime yok). Çok dosyalı ALIMLAR daha yavaş olabilir; gönderim etkilenmez.");
-        if (_stay != null) Log($"Wi-Fi daha önce bu uygulama tarafından '{_stay.Profile}' ağına alınmıştı. Önceki ağa dönmek için üstteki düğmeyi kullan.");
+            ? Lang.T("Hızlı kip: uygulama .NET üzerinden çalışıyor.", "Fast mode: the app is running on .NET.")
+            : Lang.T(
+                "Not: hızlı kip kapalı (yanında 'hizli' klasörü ya da bilgisayarda .NET 10 Desktop Runtime yok). Çok dosyalı ALIMLAR daha yavaş olabilir; gönderim etkilenmez.",
+                "Note: fast mode is off (no 'hizli' folder next to the app, or no .NET 10 Desktop Runtime on this computer). RECEIVING many files may be slower; sending is not affected."));
+        if (_stay != null)
+            Log(Lang.T(
+                $"Wi-Fi daha önce bu uygulama tarafından '{_stay.Profile}' ağına alınmıştı. Önceki ağa dönmek için üstteki düğmeyi kullan.",
+                $"This app moved Wi-Fi to the '{_stay.Profile}' network earlier. Use the button at the top to return to the previous network."));
 
         AddPaths(_options.DroppedPaths);
         _timer.Start();
@@ -403,12 +447,13 @@ sealed class MainForm : Form
     {
         _showcaseApplied = true;
         var cable = IPAddress.Parse("192.168.50.10");
+        string home = Lang.T("Ev", "Home"), router = Lang.T("Aktarım modemi", "Transfer router");
         NetOption[] options =
         [
-            new(Networks.Auto, "Otomatik  ·  bağlı ağların en hızlısı", true, null, 0, default, null),
-            new("eth:ornek", $"Kablo  ·  Ethernet  ·  {cable}  ·  1000 Mbps", true, cable, 1000, default, null),
-            new("wifi:Ev", "Wi-Fi  ·  Ev  ·  192.168.1.24  ·  1201 Mbps", true, IPAddress.Parse("192.168.1.24"), 1201, default, "Ev"),
-            new("wifi:Aktarım modemi", "Wi-Fi  ·  Aktarım modemi  ·  bağlı değil, gerektiğinde geçilir", false, null, 0, default, "Aktarım modemi"),
+            new(Networks.Auto, Lang.T("Otomatik  ·  bağlı ağların en hızlısı", "Automatic  ·  fastest connected network"), true, null, 0, default, null),
+            new("eth:ornek", $"{Lang.T("Kablo", "Wired")}  ·  Ethernet  ·  {cable}  ·  1000 Mbps", true, cable, 1000, default, null),
+            new("wifi:" + home, $"Wi-Fi  ·  {home}  ·  192.168.1.24  ·  1201 Mbps", true, IPAddress.Parse("192.168.1.24"), 1201, default, home),
+            new("wifi:" + router, $"Wi-Fi  ·  {router}  ·  {Lang.T("bağlı değil, gerektiğinde geçilir", "not connected, switched to when needed")}", false, null, 0, default, router),
         ];
         _loadingNetworks = true; // seçim değişikliği ayarlara yazılmasın
         _network.Items.Clear();
@@ -417,16 +462,19 @@ sealed class MainForm : Form
         _loadingNetworks = false;
         UpdateNetworkHint();
 
+        string folder = Lang.T("Klasör", "Folder");
         (string Name, string Kind, string Where)[] rows =
         [
-            ("Fotoğraflar 2024", "Klasör", @"D:\Arşiv"), ("Proje dosyaları", "Klasör", @"D:\İşler"), ("yedek.zip", "Dosya", @"C:\Users\kullanici\Desktop"),
+            (Lang.T("Fotoğraflar 2024", "Photos 2024"), folder, Lang.T(@"D:\Arşiv", @"D:\Archive")),
+            (Lang.T("Proje dosyaları", "Project files"), folder, Lang.T(@"D:\İşler", @"D:\Work")),
+            (Lang.T("yedek.zip", "backup.zip"), Lang.T("Dosya", "File"), Lang.T(@"C:\Users\kullanici\Desktop", @"C:\Users\user\Desktop")),
         ];
         _items.Items.Clear();
         foreach (var (name, kind, where) in rows)
             _items.Items.Add(new ListViewItem([name, kind, where]) { Tag = Path.Combine(where, name) });
         ItemsChanged();
 
-        var laptop = new Found("DIZUSTU", IPAddress.Parse("192.168.50.21"), TargetPort, "Ethernet", cable, 1000);
+        var laptop = new Found(Lang.T("DIZUSTU", "LAPTOP"), IPAddress.Parse("192.168.50.21"), TargetPort, "Ethernet", cable, 1000);
         _receiver.Items.Add(laptop);
         _receiver.SelectedItem = laptop;
         ActiveControl = _send;
@@ -437,7 +485,8 @@ sealed class MainForm : Form
         if (_closing) return;
         if (_busy && !_options.Automated)
         {
-            if (MessageBox.Show(this, "Bir işlem sürüyor. Yine de kapatılsın mı?", "Peyk", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (MessageBox.Show(this, Lang.T("Bir işlem sürüyor. Yine de kapatılsın mı?", "Something is still running. Close anyway?"),
+                    "Peyk", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
                 e.Cancel = true;
                 return;
@@ -448,7 +497,9 @@ sealed class MainForm : Form
         if (_stay is { PreviousProfile: not null } stay && !_options.Automated)
         {
             var answer = MessageBox.Show(this,
-                $"Wi-Fi şu an '{stay.Profile}' ağında. Kapatmadan önce '{stay.PreviousProfile}' ağına dönülsün mü?",
+                Lang.T(
+                    $"Wi-Fi şu an '{stay.Profile}' ağında. Kapatmadan önce '{stay.PreviousProfile}' ağına dönülsün mü?",
+                    $"Wi-Fi is on the '{stay.Profile}' network right now. Return to the '{stay.PreviousProfile}' network before closing?"),
                 "Peyk", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (answer == DialogResult.Cancel)
             {
@@ -465,7 +516,8 @@ sealed class MainForm : Form
                 }
                 catch (IOException ex)
                 {
-                    MessageBox.Show(this, "Önceki ağa dönülemedi: " + ex.Message, "Peyk", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Lang.T("Önceki ağa dönülemedi: ", "Could not return to the previous network: ") + ex.Message,
+                        "Peyk", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
@@ -496,7 +548,7 @@ sealed class MainForm : Form
         }
         catch (Exception ex) when (ex is NetworkInformationException or IOException)
         {
-            Log("Ağlar okunamadı: " + ex.Message);
+            Log(Lang.T("Ağlar okunamadı: ", "Could not read the networks: ") + ex.Message);
             return;
         }
         if (IsDisposed) return;
@@ -506,8 +558,10 @@ sealed class MainForm : Form
         {
             // Kayıtlı seçim şu an yok (kablo çıkmış ya da Wi-Fi profili silinmiş); seçimi kaybetmeden göster.
             bool wifi = wanted.StartsWith("wifi:", StringComparison.Ordinal);
-            options.Add(new NetOption(wanted, wifi ? $"Wi-Fi  ·  {wanted[5..]}  ·  bu bilgisayarda kayıtlı değil" : "Kablo  ·  seçili ağ şu an bağlı değil",
-                false, null, 0, default, wifi ? wanted[5..] : null));
+            string label = wifi
+                ? $"Wi-Fi  ·  {wanted[5..]}  ·  {Lang.T("bu bilgisayarda kayıtlı değil", "not saved on this computer")}"
+                : Lang.T("Kablo  ·  seçili ağ şu an bağlı değil", "Wired  ·  the selected network is not connected right now");
+            options.Add(new NetOption(wanted, label, false, null, 0, default, wifi ? wanted[5..] : null));
         }
 
         _loadingNetworks = true;
@@ -525,18 +579,28 @@ sealed class MainForm : Form
         var option = _network.SelectedItem as NetOption;
         if (_stay != null)
         {
-            _switch.Text = _stay.PreviousProfile != null ? $"Önceki ağa dön ({_stay.PreviousProfile})" : "Geçişi unut";
+            _switch.Text = _stay.PreviousProfile != null
+                ? Lang.T($"Önceki ağa dön ({_stay.PreviousProfile})", $"Back to previous network ({_stay.PreviousProfile})")
+                : Lang.T("Geçişi unut", "Forget the switch");
             _switch.Enabled = !_busy;
-            _hint.Text = $"Wi-Fi bu uygulama tarafından '{_stay.Profile}' ağına alındı; sen geri alana kadar orada kalır.";
+            _hint.Text = Lang.T(
+                $"Wi-Fi bu uygulama tarafından '{_stay.Profile}' ağına alındı; sen geri alana kadar orada kalır.",
+                $"This app moved Wi-Fi to the '{_stay.Profile}' network; it stays there until you switch back.");
             return;
         }
 
-        _switch.Text = "Şimdi bu ağa geç";
+        _switch.Text = Lang.T("Şimdi bu ağa geç", "Switch to this network now");
         bool switchable = option is { IsWifi: true, Connected: false };
         _switch.Enabled = switchable && !_busy;
-        _hint.Text = option == null || option.Key == Networks.Auto ? "Gönderim, alıcının bulunduğu en hızlı ağdan yapılır."
-            : switchable ? "Bu ağa bağlı değilsin. Gönderirken kendiliğinden geçilir; alıcı olarak beklemek için şimdi geç."
-            : "Gönderim bu ağ üzerinden yapılır. Alıcı olarak bu bilgisayar bağlı olduğu her ağdan kabul eder.";
+        _hint.Text = option == null || option.Key == Networks.Auto
+            ? Lang.T("Gönderim, alıcının bulunduğu en hızlı ağdan yapılır.", "Sending uses the fastest network the receiver is on.")
+            : switchable
+                ? Lang.T(
+                    "Bu ağa bağlı değilsin. Gönderirken kendiliğinden geçilir; alıcı olarak beklemek için şimdi geç.",
+                    "Not connected to this network. Sending switches to it automatically; switch now to receive.")
+                : Lang.T(
+                    "Gönderim bu ağ üzerinden yapılır. Alıcı olarak bu bilgisayar bağlı olduğu her ağdan kabul eder.",
+                    "Sending uses this network. Receiving works on every network this computer is on.");
     }
 
     void SetStay(Switched? stay)
@@ -566,7 +630,7 @@ sealed class MainForm : Form
         }
         catch (IOException ex)
         {
-            Log("Hata: " + ex.Message);
+            Log(Lang.T("Hata: ", "Error: ") + ex.Message);
         }
         finally
         {
@@ -587,7 +651,7 @@ sealed class MainForm : Form
             if (!isDirectory && !File.Exists(path)) continue;
             if (!existing.Add(path)) continue;
             string name = Path.GetFileName(path) is { Length: > 0 } n ? n : path;
-            _items.Items.Add(new ListViewItem([name, isDirectory ? "Klasör" : "Dosya", Path.GetDirectoryName(path) ?? ""]) { Tag = path });
+            _items.Items.Add(new ListViewItem([name, isDirectory ? Lang.T("Klasör", "Folder") : Lang.T("Dosya", "File"), Path.GetDirectoryName(path) ?? ""]) { Tag = path });
         }
         ItemsChanged();
     }
@@ -610,7 +674,9 @@ sealed class MainForm : Form
         var option = _network.SelectedItem as NetOption;
         if (option is { Connected: false })
         {
-            Log("Seçili ağa bağlı değilsin; arama için önce 'Şimdi bu ağa geç' de ya da doğrudan Gönder'e bas.");
+            Log(Lang.T(
+                "Seçili ağa bağlı değilsin; arama için önce 'Şimdi bu ağa geç' de ya da doğrudan Gönder'e bas.",
+                "You are not connected to the selected network; to search, first click 'Switch to this network now', or just click Send."));
             return;
         }
         SetBusy(true);
@@ -619,7 +685,10 @@ sealed class MainForm : Form
             IPAddress? local = option?.Address;
             var found = await Task.Run(() => Discovery.Find(TargetPort, local));
             ShowReceivers(found);
-            Log(found.Count == 0 ? "Alıcı bulunamadı. Karşı bilgisayarda Peyk açık ve aynı ağda mı?" : $"{found.Count} alıcı bulundu: {string.Join(", ", found.Select(f => f.Name + " " + f.Address))}");
+            string names = string.Join(", ", found.Select(f => f.Name + " " + f.Address));
+            Log(found.Count == 0
+                ? Lang.T("Alıcı bulunamadı. Karşı bilgisayarda Peyk açık ve aynı ağda mı?", "No receiver found. Is Peyk open on the other computer, and on the same network?")
+                : Lang.T($"{found.Count} alıcı bulundu: {names}", $"Receivers found ({found.Count}): {names}"));
         }
         finally
         {
@@ -649,7 +718,9 @@ sealed class MainForm : Form
             {
                 if (!fresh.Address.Equals(picked.Address))
                 {
-                    Log($"{picked.Name} artık {fresh.Address} adresinde (listedeki {picked.Address} geçersiz); yeni adres kullanılıyor.");
+                    Log(Lang.T(
+                        $"{picked.Name} artık {fresh.Address} adresinde (listedeki {picked.Address} geçersiz); yeni adres kullanılıyor.",
+                        $"{picked.Name} is now at {fresh.Address} (the listed {picked.Address} is out of date); using the new address."));
                     int index = _receiver.Items.IndexOf(picked);
                     if (index >= 0)
                     {
@@ -665,13 +736,13 @@ sealed class MainForm : Form
         {
             if (!IPEndPoint.TryParse(typed, out var endPoint))
             {
-                Log($"'{typed}' geçerli bir adres değil. Örnek: 192.168.1.25");
+                Log(Lang.T($"'{typed}' geçerli bir adres değil. Örnek: 192.168.1.25", $"'{typed}' is not a valid address. Example: 192.168.1.25"));
                 return null;
             }
             return new Found(endPoint.Address.ToString(), endPoint.Address, endPoint.Port == 0 ? TargetPort : endPoint.Port, "", local ?? IPAddress.Any, 0);
         }
 
-        Log("Alıcı aranıyor...");
+        Log(Lang.T("Alıcı aranıyor...", "Looking for the receiver..."));
         List<Found> found = [];
         for (int attempt = 0; attempt < 6 && found.Count == 0; attempt++)
         {
@@ -681,7 +752,9 @@ sealed class MainForm : Form
         ShowReceivers(found);
         if (found.Count == 0)
         {
-            Log("Alıcı bulunamadı. Karşı bilgisayarda Peyk açık ve aynı ağda mı? Adresini 'Alıcı' kutusuna elle de yazabilirsin.");
+            Log(Lang.T(
+                "Alıcı bulunamadı. Karşı bilgisayarda Peyk açık ve aynı ağda mı? Adresini 'Alıcı' kutusuna elle de yazabilirsin.",
+                "No receiver found. Is Peyk open on the other computer, and on the same network? You can also type its address into the 'Receiver' box."));
             return null;
         }
         if (found.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1) return found[0];
@@ -708,7 +781,9 @@ sealed class MainForm : Form
         var paths = _items.Items.Cast<ListViewItem>().Select(i => (string)i.Tag!).ToList();
         if (!speedTest && paths.Count == 0)
         {
-            Log("Önce gönderilecek dosya ya da klasör ekle; pencereye sürükleyebilirsin.");
+            Log(Lang.T(
+                "Önce gönderilecek dosya ya da klasör ekle; pencereye sürükleyebilirsin.",
+                "First add files or folders to send; you can drag them onto the window."));
             return false;
         }
 
@@ -720,7 +795,7 @@ sealed class MainForm : Form
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         SetBusy(true);
-        ShowSendIdle("Hazırlanıyor...");
+        ShowSendIdle(Lang.T("Hazırlanıyor...", "Preparing..."));
         Switched? switched = null;
         try
         {
@@ -734,7 +809,7 @@ sealed class MainForm : Form
             var target = await ResolveReceiverAsync(picked, typed, local, ct);
             if (target == null)
             {
-                ShowSendIdle("Alıcı belirlenemedi (günlüğe bak).", problem: true);
+                ShowSendIdle(Lang.T("Alıcı belirlenemedi (günlüğe bak).", "No receiver to send to (see the log)."), problem: true);
                 return false;
             }
 
@@ -744,8 +819,8 @@ sealed class MainForm : Form
                 code ??= PromptCode(target.Name);
                 if (code == null)
                 {
-                    Log("Kod girilmedi; vazgeçildi.");
-                    ShowSendIdle("Hazır.");
+                    Log(Lang.T("Kod girilmedi; vazgeçildi.", "No code entered; cancelled."));
+                    ShowSendIdle(Lang.T("Hazır.", "Ready."));
                     return false;
                 }
 
@@ -759,8 +834,8 @@ sealed class MainForm : Form
                 var (ok, badCode) = speedTest ? await RunSpeedTestAsync(job, target, ct) : await RunTransferAsync(job, target, networkKey, ct);
                 if (badCode)
                 {
-                    Log("Kod yanlış.");
-                    ShowSendIdle("Kod yanlış.", problem: true);
+                    Log(Lang.T("Kod yanlış.", "Wrong code."));
+                    ShowSendIdle(Lang.T("Kod yanlış.", "Wrong code."), problem: true);
                     code = null;
                     if (_options.AutoCode != null) return false;
                     continue;
@@ -772,14 +847,14 @@ sealed class MainForm : Form
         }
         catch (OperationCanceledException)
         {
-            Log("Durduruldu.");
-            ShowSendIdle("Durduruldu.");
+            Log(Lang.T("Durduruldu.", "Stopped."));
+            ShowSendIdle(Lang.T("Durduruldu.", "Stopped."));
             return false;
         }
         catch (Exception ex) when (ex is IOException or SocketException or TimeoutException)
         {
-            Log("Hata: " + ex.Message);
-            ShowSendIdle("Yapılamadı: " + ex.Message, problem: true);
+            Log(Lang.T("Hata: ", "Error: ") + ex.Message);
+            ShowSendIdle(Lang.T("Yapılamadı: ", "Failed: ") + ex.Message, problem: true);
             return false;
         }
         finally
@@ -793,7 +868,8 @@ sealed class MainForm : Form
                 }
                 catch (IOException ex)
                 {
-                    Log("Önceki ağa dönülemedi: " + ex.Message + " Üstteki düğmeyle yeniden deneyebilirsin.");
+                    Log(Lang.T("Önceki ağa dönülemedi: ", "Could not return to the previous network: ") + ex.Message +
+                        Lang.T(" Üstteki düğmeyle yeniden deneyebilirsin.", " You can try again with the button at the top."));
                 }
             }
             _cts.Dispose();
@@ -820,13 +896,15 @@ sealed class MainForm : Form
                 case SendResult.BadCode:
                     return (false, true);
                 case SendResult.ConnectFailed:
-                    Log(outcome.Failure ?? "Alıcıya bağlanılamadı.");
-                    ShowSendIdle("Alıcıya bağlanılamadı. Karşı bilgisayarda Peyk açık mı?", problem: true);
+                    Log(outcome.Failure ?? Lang.T("Alıcıya bağlanılamadı.", "Could not connect to the receiver."));
+                    ShowSendIdle(Lang.T(
+                        "Alıcıya bağlanılamadı. Karşı bilgisayarda Peyk açık mı?",
+                        "Could not connect to the receiver. Is Peyk open on the other computer?"), problem: true);
                     if (attempt == 1 || attempt >= 3) return (false, false);
                     break;
                 case SendResult.Cancelled when !stats.Started:
-                    Log("Durduruldu.");
-                    ShowSendIdle("Durduruldu.");
+                    Log(Lang.T("Durduruldu.", "Stopped."));
+                    ShowSendIdle(Lang.T("Durduruldu.", "Stopped."));
                     return (false, false);
                 default:
                     Report.Sender(stats, outcome).ForEach(Log);
@@ -837,7 +915,9 @@ sealed class MainForm : Form
                     break;
             }
 
-            Log($"{attempt + 1}. deneme 3 saniye sonra; tamamlanan dosyalar atlanır...");
+            Log(Lang.T(
+                $"{attempt + 1}. deneme 3 saniye sonra; tamamlanan dosyalar atlanır...",
+                $"Attempt {attempt + 1} in 3 seconds; completed files are skipped..."));
             await Task.Delay(3000, ct);
             var (local, _) = await Task.Run(() => Networks.Ensure(networkKey, Log, ct), ct);
 
@@ -845,7 +925,7 @@ sealed class MainForm : Form
             // Elle yazılan adreste arayüz adı boştur; o adres olduğu gibi yeniden denenir.
             var fresh = target.LocalInterface.Length > 0 ? await FindByNameAsync(target.Name, local, ct) : null;
             if (fresh != null && fresh.Address.ToString() != job.Host)
-                Log($"{fresh.Name} artık {fresh.Address} adresinde; oradan sürdürülüyor.");
+                Log(Lang.T($"{fresh.Name} artık {fresh.Address} adresinde; oradan sürdürülüyor.", $"{fresh.Name} is now at {fresh.Address}; continuing from there."));
             job = job.With(fresh?.Address.ToString() ?? job.Host, fresh?.Port ?? job.Port, local ?? fresh?.LocalAddress ?? job.LocalAddress);
         }
     }
@@ -854,13 +934,21 @@ sealed class MainForm : Form
     {
         try
         {
-            Log($"Hız testi: {target.Name} ({target.Address}) ile 4 saniye veri akıtılıyor...");
-            SetSendStatus("Hız testi sürüyor...");
+            Log(Lang.T(
+                $"Hız testi: {target.Name} ({target.Address}) ile 4 saniye veri akıtılıyor...",
+                $"Speed test: sending data to {target.Name} ({target.Address}) for 4 seconds..."));
+            SetSendStatus(Lang.T("Hız testi sürüyor...", "Speed test running..."));
             _sendBar.Style = ProgressBarStyle.Marquee;
             var result = await Task.Run(() => Sender.SpeedTest(job, 4, ct));
-            string text = $"Hat hızı: {result.MegabytesPerSecond.ToString("N1", Fmt.Tr)} MB/sn ({(result.MegabytesPerSecond * 8).ToString("N0", Fmt.Tr)} Mbps)";
-            Log($"{text} | {Fmt.Bytes(result.Bytes)}, {result.Seconds.ToString("N1", Fmt.Tr)} sn, {result.Links} bağlantı. Dosya yazılmadı; bu ağın taşıyabildiği üst sınırdır.");
-            SetSendStatus($"{text}\n{target.Name} ({target.Address}), {result.Links} bağlantı; dosya yazılmadı.");
+            string megabytes = result.MegabytesPerSecond.ToString("N1", Fmt.Culture), megabits = (result.MegabytesPerSecond * 8).ToString("N0", Fmt.Culture);
+            string seconds = result.Seconds.ToString("N1", Fmt.Culture);
+            string text = Lang.T($"Hat hızı: {megabytes} MB/sn ({megabits} Mbps)", $"Link speed: {megabytes} MB/s ({megabits} Mbps)");
+            Log(Lang.T(
+                $"{text} | {Fmt.Bytes(result.Bytes)}, {seconds} sn, {result.Links} bağlantı. Dosya yazılmadı; bu ağın taşıyabildiği üst sınırdır.",
+                $"{text} | {Fmt.Bytes(result.Bytes)}, {seconds} s, {result.Links} connections. No file was written; this is the most this network can carry."));
+            SetSendStatus(Lang.T(
+                $"{text}\n{target.Name} ({target.Address}), {result.Links} bağlantı; dosya yazılmadı.",
+                $"{text}\n{target.Name} ({target.Address}), {result.Links} connections; no file was written."));
             return (result.Bytes > 0, false);
         }
         catch (BadCodeException)
@@ -895,14 +983,23 @@ sealed class MainForm : Form
 
         (string text, bool problem) = o.Result switch
         {
-            SendResult.Ok when bytes == 0 && handledFiles > 0 => ("Bitti: dosyaların hepsi alıcıda zaten vardı, yeniden gönderilmedi.", false),
-            SendResult.Ok => ($"Bitti: {Fmt.Duration(s.Clock.Elapsed)}, ortalama {Fmt.Rate(bytes, s.Clock.Elapsed)}", false),
-            SendResult.Cancelled => ("Durduruldu. Gönder'e basınca kaldığı yerden sürer.", false),
-            _ when unwritten > 0 => ($"TAMAMLANMADI: alıcı {Fmt.Count(unwritten)} dosyayı diske yazamadı (günlüğe bak).", true),
-            _ when o.BrokenLinks > 0 => ("Bağlantı koptu; tamamlanmadı.", true),
-            _ => ($"Bitti ama {Fmt.Count(errors + o.RemoteErrors)} dosya aktarılamadı (günlüğe bak).", true),
+            SendResult.Ok when bytes == 0 && handledFiles > 0 => (Lang.T(
+                "Bitti: dosyaların hepsi alıcıda zaten vardı, yeniden gönderilmedi.",
+                "Done: all files were already on the receiver, nothing was sent again."), false),
+            SendResult.Ok => (Lang.T(
+                $"Bitti: {Fmt.Duration(s.Clock.Elapsed)}, ortalama {Fmt.Rate(bytes, s.Clock.Elapsed)}",
+                $"Done: {Fmt.Duration(s.Clock.Elapsed)}, average {Fmt.Rate(bytes, s.Clock.Elapsed)}"), false),
+            SendResult.Cancelled => (Lang.T("Durduruldu. Gönder'e basınca kaldığı yerden sürer.", "Stopped. Click Send to continue where it left off."), false),
+            _ when unwritten > 0 => (Lang.T(
+                $"TAMAMLANMADI: alıcı {Fmt.Count(unwritten)} dosyayı diske yazamadı (günlüğe bak).",
+                $"NOT COMPLETED: the receiver could not write {Fmt.Files(unwritten)} to disk (see the log)."), true),
+            _ when o.BrokenLinks > 0 => (Lang.T("Bağlantı koptu; tamamlanmadı.", "Connection lost; not completed."), true),
+            _ => (Lang.T(
+                $"Bitti ama {Fmt.Count(errors + o.RemoteErrors)} dosya aktarılamadı (günlüğe bak).",
+                $"Done, but {Fmt.Files(errors + o.RemoteErrors)} could not be transferred (see the log)."), true),
         };
-        SetSendStatus($"{Fmt.Count(handledFiles)} / {Fmt.Count(foundFiles)} dosya   ·   {Fmt.Bytes(handledBytes)} / {Fmt.Bytes(foundBytes)}\n{text}", problem);
+        string counts = Lang.T($"{Fmt.Count(handledFiles)} / {Fmt.Count(foundFiles)} dosya", $"{Fmt.Count(handledFiles)} / {Fmt.Files(foundFiles)}");
+        SetSendStatus($"{counts}   ·   {Fmt.Bytes(handledBytes)} / {Fmt.Bytes(foundBytes)}\n{text}", problem);
     }
 
     static int Permille(long doneBytes, long allBytes, long doneFiles, long allFiles) =>
@@ -930,7 +1027,7 @@ sealed class MainForm : Form
         _recvSession = session;
         _recvMeter.Reset();
         _recvBar.Style = ProgressBarStyle.Marquee;
-        SetRecvStatus($"{session.Remote} bağlandı...");
+        SetRecvStatus(Lang.T($"{session.Remote} bağlandı...", $"{session.Remote} connected..."));
     }
 
     void OnSessionEnded(Session session)
@@ -940,13 +1037,13 @@ sealed class MainForm : Form
         string summary = "";
         if (speedOnly)
         {
-            Log($"{session.Remote} hız testi yaptı.");
+            Log(Lang.T($"{session.Remote} hız testi yaptı.", $"{session.Remote} ran a speed test."));
         }
         else
         {
             var lines = Report.Receiver(session);
             summary = lines[0];
-            Log($"{session.Remote} adresinden gelen aktarım bitti.");
+            Log(Lang.T($"{session.Remote} adresinden gelen aktarım bitti.", $"The transfer from {session.Remote} has finished."));
             lines.ForEach(Log);
         }
 
@@ -962,7 +1059,7 @@ sealed class MainForm : Form
         _recvBar.Value = 0;
         if (speedOnly)
         {
-            SetRecvStatus("Hız testi alındı.");
+            SetRecvStatus(Lang.T("Hız testi alındı.", "Speed test received."));
             return;
         }
 
@@ -970,8 +1067,8 @@ sealed class MainForm : Form
         string[] parts = summary.Split(" | ");
         long errors = Interlocked.Read(ref session.Stats.Errors);
         bool problem = errors > 0 || session.Broken > 0;
-        string last = errors > 0 ? $"YAZILAMAYAN: {Fmt.Count(errors)} dosya (günlüğe bak)"
-            : session.Broken > 0 ? "Bağlantı yarıda koptu; gönderen sürdürünce tamamlanır."
+        string last = errors > 0 ? Lang.T($"YAZILAMAYAN: {Fmt.Count(errors)} dosya (günlüğe bak)", $"COULD NOT BE WRITTEN: {Fmt.Files(errors)} (see the log)")
+            : session.Broken > 0 ? Lang.T("Bağlantı yarıda koptu; gönderen sürdürünce tamamlanır.", "Connection dropped; it completes when the sender resumes.")
             : parts[^1];
         SetRecvStatus($"{parts[0]}\n{(parts.Length > 2 ? parts[1] : "")}\n{last}", problem);
     }
@@ -985,7 +1082,7 @@ sealed class MainForm : Form
             if (!s.Started)
             {
                 _sendBar.Style = ProgressBarStyle.Marquee;
-                SetSendStatus("Alıcıya bağlanılıyor...");
+                SetSendStatus(Lang.T("Alıcıya bağlanılıyor...", "Connecting to the receiver..."));
             }
             else
             {
@@ -1004,11 +1101,19 @@ sealed class MainForm : Form
                     _sendBar.Value = Permille(handledBytes, foundBytes, handledFiles, foundFiles);
                 }
 
+                // Dosyalar sayılırken toplamın yanına "+" konur; İngilizcede tekil/çoğul ancak sayım bitince ayırt edilir.
                 string plus = s.EnumDone ? "" : "+";
-                string line = $"{Fmt.Count(handledFiles)} / {Fmt.Count(foundFiles)}{plus} dosya   ·   {Fmt.Bytes(handledBytes)} / {Fmt.Bytes(foundBytes)}{plus}" +
-                              $"\n{Fmt.Bytes((long)_sendMeter.BytesPerSecond)}/sn   ·   {Fmt.Count((long)_sendMeter.FilesPerSecond)} dosya/sn";
+                string counts = Lang.T(
+                    $"{Fmt.Count(handledFiles)} / {Fmt.Count(foundFiles)}{plus} dosya",
+                    $"{Fmt.Count(handledFiles)} / {(s.EnumDone ? Fmt.Files(foundFiles) : Fmt.Count(foundFiles) + "+ files")}");
+                string line = $"{counts}   ·   {Fmt.Bytes(handledBytes)} / {Fmt.Bytes(foundBytes)}{plus}" +
+                              $"\n{Fmt.Bytes((long)_sendMeter.BytesPerSecond)}{Fmt.PerSecond}   ·   {Fmt.Count((long)_sendMeter.FilesPerSecond)} {Fmt.FilesPerSecond}";
                 long left = foundBytes - handledBytes;
-                if (s.EnumDone && left > 0 && _sendMeter.BytesPerSecond > 1) line += $"   ·   kalan ~{Fmt.Duration(TimeSpan.FromSeconds(left / _sendMeter.BytesPerSecond))}";
+                if (s.EnumDone && left > 0 && _sendMeter.BytesPerSecond > 1)
+                {
+                    string remaining = Fmt.Duration(TimeSpan.FromSeconds(left / _sendMeter.BytesPerSecond));
+                    line += "   ·   " + Lang.T($"kalan ~{remaining}", $"~{remaining} left");
+                }
                 SetSendStatus(line);
             }
         }
@@ -1017,8 +1122,9 @@ sealed class MainForm : Form
         {
             long files = Interlocked.Read(ref r.Stats.FilesDone), bytes = Interlocked.Read(ref r.Stats.BytesDone);
             _recvMeter.Sample(bytes, files, r.Stats.Clock.Elapsed.TotalSeconds);
-            SetRecvStatus($"{r.Remote} gönderiyor\n{Fmt.Count(files)} dosya   ·   {Fmt.Bytes(bytes)}\n" +
-                          $"{Fmt.Bytes((long)_recvMeter.BytesPerSecond)}/sn   ·   {Fmt.Count((long)_recvMeter.FilesPerSecond)} dosya/sn");
+            string sending = Lang.T($"{r.Remote} gönderiyor", $"{r.Remote} is sending");
+            SetRecvStatus($"{sending}\n{Fmt.Files(files)}   ·   {Fmt.Bytes(bytes)}\n" +
+                          $"{Fmt.Bytes((long)_recvMeter.BytesPerSecond)}{Fmt.PerSecond}   ·   {Fmt.Count((long)_recvMeter.FilesPerSecond)} {Fmt.FilesPerSecond}");
         }
     }
 
@@ -1042,6 +1148,9 @@ sealed class MainForm : Form
         _send.Enabled = _speed.Enabled = _find.Enabled = _network.Enabled = _refresh.Enabled = _receiver.Enabled = !busy;
         _cancel.Enabled = busy && _cts != null; // yalnızca durdurulabilir bir iş (gönderim, hız testi) sürerken
         UpdateNetworkHint();
+
+        // Düğmeler kapanınca odak sıradaki denetime (klasör kutusuna) kayıyordu; iş bitince Gönder'e döner.
+        if (!busy) ActiveControl = _send;
     }
 
     void Ui(Action action)

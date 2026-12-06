@@ -34,7 +34,10 @@ static class Networks
 
     public static List<NetOption> List()
     {
-        var options = new List<NetOption> { new(Auto, "Otomatik  ·  bağlı ağların en hızlısı", true, null, 0, default, null) };
+        var options = new List<NetOption>
+        {
+            new(Auto, Lang.T("Otomatik  ·  bağlı ağların en hızlısı", "Automatic  ·  fastest connected network"), true, null, 0, default, null),
+        };
         var wifi = Wifi.Interfaces();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -51,7 +54,7 @@ static class Networks
             else if (ni.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet
                      or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.FastEthernetFx)
             {
-                options.Add(new NetOption("eth:" + ni.Id, $"Kablo  ·  {ni.Name}  ·  {ua.Address}  ·  {mbps} Mbps", true, ua.Address, mbps, default, null));
+                options.Add(new NetOption("eth:" + ni.Id, $"{Lang.T("Kablo", "Wired")}  ·  {ni.Name}  ·  {ua.Address}  ·  {mbps} Mbps", true, ua.Address, mbps, default, null));
             }
         }
 
@@ -59,7 +62,8 @@ static class Networks
         foreach (var card in wifi)
             foreach (string profile in Wifi.Profiles(card.Id))
                 if (seen.Add("wifi:" + profile))
-                    options.Add(new NetOption("wifi:" + profile, $"Wi-Fi  ·  {profile}  ·  bağlı değil, gerektiğinde geçilir", false, null, 0, card.Id, profile));
+                    options.Add(new NetOption("wifi:" + profile,
+                        $"Wi-Fi  ·  {profile}  ·  {Lang.T("bağlı değil, gerektiğinde geçilir", "not connected, switched to when needed")}", false, null, 0, card.Id, profile));
 
         return options;
     }
@@ -79,12 +83,13 @@ static class Networks
             foreach (var (ni, ua) in Discovery.LocalAddresses())
                 if (ni.Id == id)
                     return (ua.Address, null);
-            throw new IOException("Seçili kablolu ağ şu an bağlı değil.");
+            throw new IOException(Lang.T("Seçili kablolu ağ şu an bağlı değil.", "The selected wired network is not connected right now."));
         }
 
         string profile = key[5..];
         var cards = Wifi.Interfaces();
-        if (cards.Count == 0) throw new IOException("Bu bilgisayarda kullanılabilir Wi-Fi kartı yok.");
+        if (cards.Count == 0)
+            throw new IOException(Lang.T("Bu bilgisayarda kullanılabilir Wi-Fi kartı yok.", "This computer has no usable Wi-Fi adapter."));
 
         var connected = cards.FirstOrDefault(c => string.Equals(c.Profile, profile, StringComparison.OrdinalIgnoreCase));
         if (connected != null)
@@ -96,18 +101,24 @@ static class Networks
                 ct.ThrowIfCancellationRequested();
                 Thread.Sleep(300);
             }
-            throw new IOException($"'{profile}' ağına bağlı ama adres alınamadı.");
+            throw new IOException(Lang.T($"'{profile}' ağına bağlı ama adres alınamadı.", $"Connected to the '{profile}' network but got no address."));
         }
 
         var card = cards.FirstOrDefault(c => Wifi.Profiles(c.Id).Contains(profile, StringComparer.OrdinalIgnoreCase))
-                   ?? throw new IOException($"'{profile}' ağı bu bilgisayarda kayıtlı değil. Windows'tan bir kez bağlanıp şifresini kaydet.");
+                   ?? throw new IOException(Lang.T(
+                       $"'{profile}' ağı bu bilgisayarda kayıtlı değil. Windows'tan bir kez bağlanıp şifresini kaydet.",
+                       $"The '{profile}' network is not saved on this computer. Connect to it once from Windows and save its password."));
 
-        log($"Wi-Fi '{profile}' ağına geçiliyor" + (card.Profile != null ? $" (şu an: {card.Profile})..." : "..."));
+        log(Lang.T($"Wi-Fi '{profile}' ağına geçiliyor", $"Switching Wi-Fi to the '{profile}' network") +
+            (card.Profile != null ? Lang.T($" (şu an: {card.Profile})...", $" (currently: {card.Profile})...") : "..."));
         IPAddress local = Wifi.ConnectAndWait(card.Id, profile, SwitchTimeout, ct);
-        log($"'{profile}' ağına bağlanıldı ({local}).");
+        log(Lang.T($"'{profile}' ağına bağlanıldı ({local}).", $"Connected to the '{profile}' network ({local})."));
         if (Discovery.WiredInterfaceTowards(local) is { } wired)
-            log($"Not: bu bilgisayar aynı ağa zaten kabloyla bağlı ({wired}). Wi-Fi'ı buraya almaya gerek yok; " +
-                "aktarım ağı olarak 'Kablo' ya da 'Otomatik' seçersen Wi-Fi internette kalır.");
+            log(Lang.T(
+                $"Not: bu bilgisayar aynı ağa zaten kabloyla bağlı ({wired}). Wi-Fi'ı buraya almaya gerek yok; " +
+                "aktarım ağı olarak 'Kablo' ya da 'Otomatik' seçersen Wi-Fi internette kalır.",
+                $"Note: this computer is already wired to the same network ({wired}). There is no need to move Wi-Fi here; " +
+                "choose 'Wired' or 'Automatic' as the transfer network and Wi-Fi stays on the internet."));
         return (local, new Switched(card.Id, card.Profile, profile));
     }
 
@@ -115,8 +126,8 @@ static class Networks
     public static void Restore(Switched switched, Action<string> log, CancellationToken ct)
     {
         if (switched.PreviousProfile == null) return;
-        log($"Önceki Wi-Fi ağına dönülüyor: {switched.PreviousProfile}...");
+        log(Lang.T($"Önceki Wi-Fi ağına dönülüyor: {switched.PreviousProfile}...", $"Returning to the previous Wi-Fi network: {switched.PreviousProfile}..."));
         IPAddress local = Wifi.ConnectAndWait(switched.Interface, switched.PreviousProfile, SwitchTimeout, ct);
-        log($"'{switched.PreviousProfile}' ağına dönüldü ({local}).");
+        log(Lang.T($"'{switched.PreviousProfile}' ağına dönüldü ({local}).", $"Back on the '{switched.PreviousProfile}' network ({local})."));
     }
 }

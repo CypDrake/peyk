@@ -27,15 +27,21 @@ sealed class AppOptions
 
     public bool Automated => Screenshot != null || AutoLog != null || AutoPaths.Count > 0 || AutoSpeed;
 
+    /// <summary>--dil ile verilen arayüz dili; verilmediyse null (ayardaki ya da Windows'un dili kullanılır).</summary>
+    public string? Language;
+
     public static AppOptions Parse(string[] args)
     {
         var o = new AppOptions();
         for (int i = 0; i < args.Length; i++)
         {
-            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} için değer eksik.");
+            string Next() => i + 1 < args.Length
+                ? args[++i]
+                : throw new ArgumentException(Lang.T($"{args[i]} için değer eksik.", $"Missing value for {args[i]}."));
             switch (args[i])
             {
                 case "--port": o.Port = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                case "--dil": o.Language = Next(); break; // "tr" ya da "en": yalnızca bu açılış için, ayara yazılmaz
                 case "--goruntu": o.Screenshot = Next(); break;
                 case "--oto-gonder": o.AutoPaths.Add(Next()); break;
                 case "--oto-adres": o.AutoAddress = Next(); break;
@@ -83,6 +89,8 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // Dil sırası: komut satırı (--dil), sonra kayıtlı ayar, yoksa Windows'un görüntüleme dili.
+        Lang.Set(Config.Get("dil"));
         AppOptions options;
         try
         {
@@ -93,11 +101,12 @@ static class Program
             MessageBox.Show(ex.Message, "Peyk", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 64;
         }
+        Lang.Set(options.Language);
 
         if (!options.Direct && !HostedByDotnet && RelaunchUnderDotnet(args)) return 0;
 
-        CultureInfo.DefaultThreadCurrentCulture = Fmt.Tr;
-        CultureInfo.CurrentCulture = Fmt.Tr;
+        CultureInfo.DefaultThreadCurrentCulture = Fmt.Culture;
+        CultureInfo.CurrentCulture = Fmt.Culture;
         ApplicationConfiguration.Initialize();
         if (options.AutoFontSize != null || options.AutoScale != 1f)
             Application.SetDefaultFont(new Font("Segoe UI", options.AutoFontSize ?? 9.75f * options.AutoScale));
@@ -105,7 +114,7 @@ static class Program
         using var single = new Mutex(true, $"Peyk.Uygulama.{options.Port}", out bool first);
         if (!first)
         {
-            MessageBox.Show("Peyk zaten açık.", "Peyk", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(Lang.T("Peyk zaten açık.", "Peyk is already open."), "Peyk", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 1;
         }
 

@@ -275,7 +275,7 @@ sealed class ReceiverHost(string root, string code, int port = Wire.DefaultPort)
         if (!PathGuard.TryResolve(session.Root, rel, out string full))
         {
             totals.Errors++;
-            session.Stats.Error($"{rel}: geçersiz yol, reddedildi");
+            session.Stats.Error($"{rel}: " + Lang.T("geçersiz yol, reddedildi", "invalid path, rejected"));
             return new Entry(rel, "", size, mtime, Wire.Rejected);
         }
 
@@ -349,13 +349,13 @@ sealed class ReceiverHost(string root, string code, int port = Wire.DefaultPort)
             }
             if (holder.Session == session || holder.Session.Remote != session.Remote)
             {
-                error = "aynı dosya şu an başka bir gönderim tarafından yazılıyor";
+                error = Lang.T("aynı dosya şu an başka bir gönderim tarafından yazılıyor", "another transfer is writing the same file right now");
                 return null;
             }
             holder.Link.Dispose(); // eski bağlantının okuması hata verir; yarım dosyasını silip sırayı bırakır
             if (!holder.Released.Wait(10_000)) break;
         }
-        error = "önceki yarım aktarım dosyayı bırakmadı";
+        error = Lang.T("önceki yarım aktarım dosyayı bırakmadı", "the previous unfinished transfer did not release the file");
         return null;
     }
 

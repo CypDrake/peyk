@@ -152,7 +152,7 @@ static class Wifi
     public static IPAddress ConnectAndWait(Guid iface, string profile, TimeSpan timeout, CancellationToken ct)
     {
         IntPtr handle = Open();
-        if (handle == IntPtr.Zero) throw new IOException("Wi-Fi hizmetine erişilemedi.");
+        if (handle == IntPtr.Zero) throw new IOException(Lang.T("Wi-Fi hizmetine erişilemedi.", "The Wi-Fi service could not be reached."));
         IntPtr name = Marshal.StringToHGlobalUni(profile);
         try
         {
@@ -167,7 +167,10 @@ static class Wifi
                 parameters.BssType = 3;
                 rc = WlanConnect(handle, iface, parameters, IntPtr.Zero);
             }
-            if (rc != 0) throw new IOException($"'{profile}' ağına bağlantı başlatılamadı (Windows hata kodu {rc}).");
+            if (rc != 0)
+                throw new IOException(Lang.T(
+                    $"'{profile}' ağına bağlantı başlatılamadı (Windows hata kodu {rc}).",
+                    $"Could not start connecting to the '{profile}' network (Windows error code {rc})."));
 
             // Tanıtıcı bağlantı kurulana kadar açık tutulur.
             long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
@@ -187,7 +190,9 @@ static class Wifi
                 if (AddressOf(iface) is { } address && (!address.Equals(before) || Environment.TickCount64 - connectedSince > 3000))
                     return address;
             }
-            throw new IOException($"'{profile}' ağına {timeout.TotalSeconds:N0} saniyede bağlanılamadı. Ağ kapsama alanında ve şifresi kayıtlı mı?");
+            throw new IOException(Lang.T(
+                $"'{profile}' ağına {timeout.TotalSeconds:N0} saniyede bağlanılamadı. Ağ kapsama alanında ve şifresi kayıtlı mı?",
+                $"Could not connect to the '{profile}' network within {timeout.TotalSeconds:N0} seconds. Is the network in range and its password saved?"));
         }
         finally
         {

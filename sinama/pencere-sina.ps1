@@ -7,9 +7,12 @@
 #
 # Usage:
 #   dotnet build uygulama\Peyk.csproj -c Release
-#   powershell -ExecutionPolicy Bypass -File sinama\pencere-sina.ps1 -Exe <path to the built Peyk.exe>
+#   powershell -ExecutionPolicy Bypass -File sinama\pencere-sina.ps1 -Exe <path to the built Peyk.exe> [-Dil en]
+#
+# -Dil tr|en  interface language of the test windows (text lengths differ, so run it once per language).
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
+    [ValidateSet('tr', 'en')][string]$Dil = 'tr',
     [string]$Work = (Join-Path ([System.IO.Path]::GetTempPath()) 'peyk-pencere-sina')
 )
 
@@ -54,10 +57,10 @@ foreach ($view in @(@('normal', '--oto-olcek', '1'), @('olcek125', '--oto-olcek'
     $dst = Join-Path $Work "alim-$name"
     New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
-    $recv = Start-Process -FilePath $Exe -PassThru -ArgumentList @('--dogrudan', '--port', '47655', '--oto-yerel', $view[1], $view[2],
+    $recv = Start-Process -FilePath $Exe -PassThru -ArgumentList @('--dogrudan', '--dil', $Dil, '--port', '47655', '--oto-yerel', $view[1], $view[2],
         '--oto-klasor', "`"$dst`"", '--oto-bekle', '8', '--goruntu', "`"$out\alici-$name.png`"", '--oto-gunluk', "`"$out\alici-$name.txt`"")
     Start-Sleep -Seconds 3
-    $send = Start-Process -FilePath $Exe -PassThru -ArgumentList @('--dogrudan', '--port', '47656', '--oto-yerel', $view[1], $view[2],
+    $send = Start-Process -FilePath $Exe -PassThru -ArgumentList @('--dogrudan', '--dil', $Dil, '--port', '47656', '--oto-yerel', $view[1], $view[2],
         '--oto-gonder', "`"$src`"", '--oto-adres', '127.0.0.1:47655', '--oto-kod', $code,
         '--goruntu', "`"$out\gonderen-$name.png`"", '--oto-gunluk', "`"$out\gonderen-$name.txt`"")
     if (-not $send.WaitForExit(60000)) { $send.Kill() }
@@ -69,7 +72,7 @@ foreach ($view in @(@('normal', '--oto-olcek', '1'), @('olcek125', '--oto-olcek'
     $clipped = @(Get-Content "$out\gonderen-$name.txt", "$out\alici-$name.txt" -Encoding UTF8 | Where-Object { $_ -match '^TASMA' -and $_ -notmatch 'gonderim 0 px, alim 0 px' }).Count
     $ok = $send.ExitCode -eq 0 -and $recv.ExitCode -eq 0 -and $bad -eq 0 -and $got.Count -eq $expected.Count -and $clipped -eq 0
     if (-not $ok) { $failed++ }
-    "{0,-10} {1}  (sender exit {2}, receiver exit {3}, files {4}/{5}, different {6}, clipped status texts {7})" -f $name,
+    "{0} {1,-10} {2}  (sender exit {3}, receiver exit {4}, files {5}/{6}, different {7}, clipped status texts {8})" -f $Dil, $name,
         $(if ($ok) { 'PASSED' } else { 'FAILED' }), $send.ExitCode, $recv.ExitCode, $got.Count, $expected.Count, $bad, $clipped
 }
 

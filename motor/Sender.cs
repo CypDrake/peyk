@@ -68,7 +68,7 @@ static class Sender
         catch (Exception ex) when (ex is SocketException or ArgumentException or InvalidOperationException)
         {
             outcome.Result = SendResult.ConnectFailed;
-            outcome.Failure = $"Adres çözülemedi: {job.Host}";
+            outcome.Failure = Lang.T($"Adres çözülemedi: {job.Host}", $"Could not resolve the address: {job.Host}");
             return outcome;
         }
 
@@ -92,7 +92,9 @@ static class Sender
         catch (Exception ex) when (IsNetwork(ex))
         {
             outcome.Result = SendResult.ConnectFailed;
-            outcome.Failure = $"Alıcıya bağlanılamadı ({ip}:{job.Port}): {ex.Message}";
+            outcome.Failure = Lang.T(
+                $"Alıcıya bağlanılamadı ({ip}:{job.Port}): {ex.Message}",
+                $"Could not connect to the receiver ({ip}:{job.Port}): {ex.Message}");
             return outcome;
         }
 
@@ -240,13 +242,15 @@ static class Sender
         {
             socket.Dispose();
             ct.ThrowIfCancellationRequested(); // süre dolmadı, kullanıcı durdurdu
-            throw new TimeoutException("bağlantı zaman aşımına uğradı");
+            throw new TimeoutException(Lang.T("bağlantı zaman aşımına uğradı", "the connection timed out"));
         }
         catch (SocketException ex) when (job.LocalAddress != null &&
             ex.SocketErrorCode is SocketError.AddressNotAvailable or SocketError.NetworkUnreachable or SocketError.HostUnreachable)
         {
             socket.Dispose();
-            throw new IOException($"seçili ağdan ({job.LocalAddress}) bu adrese ulaşılamıyor; alıcı başka bir ağda olabilir");
+            throw new IOException(Lang.T(
+                $"seçili ağdan ({job.LocalAddress}) bu adrese ulaşılamıyor; alıcı başka bir ağda olabilir",
+                $"this address cannot be reached from the selected network ({job.LocalAddress}); the receiver may be on another network"));
         }
         catch
         {
@@ -273,7 +277,8 @@ static class Sender
 
             byte status = Wire.ReadU8(r);
             if (status == Wire.AuthBadCode) throw new BadCodeException();
-            if (status != Wire.AuthOk) throw new IOException("alıcı bağlantıyı kabul etmedi (sürümler farklı olabilir)");
+            if (status != Wire.AuthOk)
+                throw new IOException(Lang.T("alıcı bağlantıyı kabul etmedi (sürümler farklı olabilir)", "the receiver refused the connection (the versions may differ)"));
             socket.ReceiveTimeout = 120_000;
             return link;
         }
@@ -295,7 +300,7 @@ static class Sender
         {
             if (item.Rel.Length > Wire.MaxPathChars)
             {
-                stats.Error($"{item.Rel[..80]}...: yol çok uzun");
+                stats.Error($"{item.Rel[..80]}...: " + Lang.T("yol çok uzun", "the path is too long"));
                 return;
             }
             if (!item.IsDir)
@@ -319,7 +324,7 @@ static class Sender
                 }
                 if (!Directory.Exists(full))
                 {
-                    stats.Error($"{raw}: bulunamadı");
+                    stats.Error($"{raw}: " + Lang.T("bulunamadı", "not found"));
                     continue;
                 }
 
@@ -351,7 +356,7 @@ static class Sender
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            stats.Error($"tarama durdu: {ex.Message}");
+            stats.Error(Lang.T($"tarama durdu: {ex.Message}", $"the scan stopped: {ex.Message}"));
         }
         finally
         {
@@ -407,12 +412,12 @@ static class Sender
                             Interlocked.Add(ref stats.BytesSkipped, f.Size);
                             break;
                         case Wire.Rejected:
-                            stats.Error($"{f.Rel}: alıcı bu yolu kabul etmedi");
+                            stats.Error($"{f.Rel}: " + Lang.T("alıcı bu yolu kabul etmedi", "the receiver rejected this path"));
                             break;
                         case Wire.DirOk:
                             break;
                         default:
-                            throw new InvalidDataException("alıcıdan beklenmeyen yanıt");
+                            throw new InvalidDataException(Lang.T("alıcıdan beklenmeyen yanıt", "unexpected reply from the receiver"));
                     }
                 }
             }

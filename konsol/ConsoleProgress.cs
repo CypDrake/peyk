@@ -37,13 +37,13 @@ sealed class ConsoleProgress : IDisposable
                 long handled = files + Interlocked.Read(ref _s.FilesSkipped);
                 long handledBytes = bytes + Interlocked.Read(ref _s.BytesSkipped);
                 string plus = _s.EnumDone ? "" : "+";
-                line = $"  {Fmt.Count(handled)}/{Fmt.Count(Interlocked.Read(ref _s.FilesFound))}{plus} dosya | " +
+                line = $"  {Fmt.Count(handled)}/{Fmt.Count(Interlocked.Read(ref _s.FilesFound))}{plus} {Lang.T("dosya", "files")} | " +
                        $"{Fmt.Bytes(handledBytes)}/{Fmt.Bytes(Interlocked.Read(ref _s.BytesFound))}{plus} | " +
-                       $"{Fmt.Bytes((long)byteRate)}/sn | {Fmt.Count((long)fileRate)} dosya/sn";
+                       $"{Fmt.Bytes((long)byteRate)}{Fmt.PerSecond} | {Fmt.Count((long)fileRate)} {Fmt.FilesPerSecond}";
             }
             else
             {
-                line = $"  {Fmt.Count(files)} dosya | {Fmt.Bytes(bytes)} | {Fmt.Bytes((long)byteRate)}/sn | {Fmt.Count((long)fileRate)} dosya/sn";
+                line = $"  {Fmt.Files(files)} | {Fmt.Bytes(bytes)} | {Fmt.Bytes((long)byteRate)}{Fmt.PerSecond} | {Fmt.Count((long)fileRate)} {Fmt.FilesPerSecond}";
             }
             Write(line);
         }
