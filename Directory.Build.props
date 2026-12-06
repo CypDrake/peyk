@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    Derleme çıktıları deponun içindeki "artifacts" klasörüne gider.
+    Depo bir OneDrive klasörünün altındaysa çıktılar OneDrive dışına alınır; yoksa her derlemede
+    binlerce ara dosya eşitlenmeye çalışılır.
+  -->
+  <PropertyGroup>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <ArtifactsPath Condition="$(MSBuildThisFileDirectory.Contains('OneDrive'))">$(LOCALAPPDATA)\PeykDerleme</ArtifactsPath>
+  </PropertyGroup>
+</Project>

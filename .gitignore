@@ -1,0 +1,13 @@
+# Derleme çıktıları
+artifacts/
+bin/
+obj/
+
+# Yayınlanan dosyalar depoya girmez; sürümler GitHub Releases'e yüklenir (bkz. yayinla.ps1)
+dagitim/
+
+# Düzenleyici ve araç dosyaları
+.vs/
+.vscode/
+.claude/
+*.user
